@@ -1,4 +1,6 @@
 """Relatórios do Produtor: cálculos (ComexStat por mês e por país) e a rota /produtor/relatorios, sem internet."""
+import threading
+
 import httpx
 import numpy as np
 import pandas as pd
@@ -8,7 +10,7 @@ from fastapi.testclient import TestClient
 from app.clients import bcb
 from app.main import app
 from app.ml.dados import DadosErro
-from app.services import produtor, relatorios
+from app.services import comex_destinos, produtor, relatorios
 
 
 def _df_mensal(inicio="2024-01", fim="2026-10"):
@@ -85,8 +87,10 @@ def test_baixar_destinos_envia_detalhe_por_pais_e_guarda_cache(tmp_path):
     cfg = get_settings()
     fim = pd.Period("2026-10", freq="M")
     df, escopo = relatorios.baixar_destinos(cfg, "uva", fim, fabrica=fab, cache_dir=tmp_path, espera_s=0)
-    assert corpos[0]["details"] == ["country"] and corpos[0]["period"] == {"from": "2024-11", "to": "2026-10"}
-    assert corpos[0]["flow"] == "export" and escopo == "PE+BA"
+    assert corpos[0]["details"] == ["country"] and corpos[0]["flow"] == "export"
+    # a API é consultada em duas janelas de 12 meses (a consulta única de 24 meses voltava vazia)
+    assert [c["period"] for c in corpos] == [{"from": "2024-11", "to": "2025-10"}, {"from": "2025-11", "to": "2026-10"}]
+    assert escopo == "PE+BA"
     assert len(df) == 6
     n = len(corpos)
     df2, _ = relatorios.baixar_destinos(cfg, "uva", fim, fabrica=fab, cache_dir=tmp_path, espera_s=0)   # 2ª vez: cache
@@ -105,11 +109,27 @@ def test_baixar_destinos_cai_para_brasil_e_avisa(tmp_path):
     assert escopo == "Brasil"
 
 
-def test_baixar_destinos_erro_claro(tmp_path):
+def test_baixar_destinos_api_recusa_e_carrega_a_base_oficial_em_segundo_plano(tmp_path, monkeypatch):
     from app.config import get_settings
+    iniciados, feito = [], threading.Event()
+
+    def falso_job(*args):                                  # não baixa a base real do MDIC (centenas de MB) durante o teste
+        iniciados.append(args)
+        feito.set()
+
+    monkeypatch.setattr(comex_destinos, "_job_bulk", falso_job)
+    monkeypatch.setattr(comex_destinos, "_rodando", {})    # estado global isolado entre testes
+    monkeypatch.setattr(comex_destinos, "_erros", {})
     fab = lambda verify: httpx.Client(transport=httpx.MockTransport(lambda req: httpx.Response(400, text="bad")))
-    with pytest.raises(DadosErro, match="recusou"):
-        relatorios.baixar_destinos(get_settings(), "uva", pd.Period("2026-10", freq="M"), fabrica=fab, cache_dir=tmp_path, espera_s=0)
+    cfg, fim = get_settings(), pd.Period("2026-10", freq="M")
+
+    with pytest.raises(DadosErro, match="Carregando destinos pela base oficial"):
+        relatorios.baixar_destinos(cfg, "uva", fim, fabrica=fab, cache_dir=tmp_path, espera_s=0)
+    assert feito.wait(2) and len(iniciados) == 1           # o carregamento em segundo plano foi disparado
+
+    with pytest.raises(DadosErro, match="Carregando destinos: iniciando"):                    # já em andamento
+        relatorios.baixar_destinos(cfg, "uva", fim, fabrica=fab, cache_dir=tmp_path, espera_s=0)
+    assert len(iniciados) == 1                             # e não abriu uma segunda thread
 
 
 # ---------------------------------------------------------------- rota
