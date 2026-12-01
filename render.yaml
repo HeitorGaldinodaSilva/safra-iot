@@ -1,0 +1,118 @@
+# Infraestrutura como código (Render Blueprint). Criar: Render > New > Blueprint > escolher este repositório.
+# Deploy: NÃO é automático por commit; quem dispara é o GitHub Actions (.github/workflows/ci-cd.yml),
+# só depois que os testes passam, chamando o "Deploy Hook" de cada serviço (autoDeployTrigger: off).
+# Valores secretos (sync: false) são digitados UMA vez no painel — nunca ficam no repositório.
+services:
+  # ---------------------------------------------------------------- API de login/usuários (Node.js)
+  - type: web
+    name: safra-node-api
+    runtime: node
+    plan: free
+    region: oregon
+    rootDir: Backend
+    buildCommand: npm ci
+    startCommand: node index.js
+    healthCheckPath: /saude
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DB_SSL
+        value: "true"
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: CORS_ORIGINS          # URL do site (safra-web), ex.: https://safra-web.onrender.com
+        sync: false
+      - key: THINGSPEAK_CHANNEL_ID
+        sync: false
+      - key: THINGSPEAK_READ_KEY
+        sync: false
+      - key: THINGSPEAK_FIELD_TEMP
+        value: field1
+      - key: THINGSPEAK_FIELD_UMID
+        value: field2
+      - key: CODIGO_MISSAO
+        sync: false
+      - key: TOTP_CHAVE
+        sync: false
+
+  # ---------------------------------------------------------------- API de leituras/alertas/modelos (FastAPI)
+  - type: web
+    name: safra-fastapi
+    runtime: python
+    plan: free
+    region: oregon
+    rootDir: Backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips='*'
+    healthCheckPath: /saude
+    autoDeployTrigger: "off"
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: DB_SSL
+        value: "true"
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_NAME
+        sync: false
+      - key: ESP32_API_KEY          # gerada pelo Render; copie para SECRET_API_KEY do ESP32
+        generateValue: true
+      - key: LEITURAS_OFFLINE_SEG   # ESP32 envia a cada 5 s; 30 s sem dados = OFFLINE
+        value: "30"
+      - key: LEITURAS_GET_PUBLICO   # produção: consultas exigem login
+        value: "false"
+      - key: AUTH_ATIVA
+        value: "true"
+      - key: NODE_API_URL           # URL pública da API Node (valida o token de login)
+        sync: false
+      - key: CORS_ORIGINS           # URL do site (safra-web)
+        sync: false
+      - key: THINGSPEAK_CHANNEL_ID
+        sync: false
+      - key: THINGSPEAK_READ_KEY
+        sync: false
+      - key: OPEN_METEO_LAT
+        value: "-9.39"
+      - key: OPEN_METEO_LON
+        value: "-40.5"
+      - key: PRODUTO_PADRAO
+        value: uva
+      - key: PAM_MUNICIPIOS
+        value: "2611101"
+      - key: COMEX_UFS
+        value: "26,29"
+
+  # ---------------------------------------------------------------- Site (HTML/CSS/JS estático)
+  - type: web
+    name: safra-web
+    runtime: static
+    buildCommand: bash scripts/gerar-config-frontend.sh
+    staticPublishPath: ./site
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_API_URL           # https://safra-node-api.onrender.com
+        sync: false
+      - key: FASTAPI_URL            # https://safra-fastapi.onrender.com
+        sync: false
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin

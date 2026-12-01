@@ -2,14 +2,17 @@
   Safra - ESP32 + DHT11  ->  Wi-Fi  ->  API Safra (POST /api/leituras)
                                     ->  ThingSpeak (MQTT, mantem as telas atuais)
 
-  - Envia para a API a cada INTERVALO_MS identificando o dispositivo (device_id)
-  - Continua publicando no ThingSpeak (best effort: se falhar, nao derruba a API)
+  - Envia para a API a cada INTERVALO_API_MS (5 s) identificando o dispositivo (device_id)
+    Isso permite que o site detecte "Offline" em ~10 s depois de desconectar o ESP32.
+  - Continua publicando no ThingSpeak a cada INTERVALO_THINGSPEAK_MS (20 s, limite do plano gratuito)
+    (best effort: se falhar, nao derruba a API e nao atrasa os envios da API)
   - Nenhum laco infinito: falha de sensor, Wi-Fi, MQTT ou API nao trava o ESP32
   - Credenciais ficam em arduino_secrets.h (NAO vai para o GitHub)
 
   Bibliotecas: DHT sensor library (Adafruit), Adafruit Unified Sensor, PubSubClient
 */
 #include <WiFi.h>
+#include <WiFiClientSecure.h>
 #include <HTTPClient.h>
 #include <PubSubClient.h>
 #include <DHT.h>
@@ -18,9 +21,12 @@
 #define DHT_PIN  4
 #define DHT_TYPE DHT11
 
-const unsigned long INTERVALO_MS = 20000UL;   // >= 15 s (limite do ThingSpeak gratuito)
-const int LEITURA_TENTATIVAS = 3;             // tentativas se o sensor falhar
-const int MAX_CICLOS_COM_FALHA = 20;          // ciclos seguidos sem enviar a API -> reinicia
+const unsigned long INTERVALO_API_MS         = 5000UL;    // envio para a API (site em tempo real)
+const unsigned long INTERVALO_THINGSPEAK_MS  = 20000UL;   // >= 15 s (limite do ThingSpeak gratuito)
+const unsigned long ESPERA_THINGSPEAK_FALHA  = 60000UL;   // se o ThingSpeak falhar, so tenta de novo apos 60 s
+const int LEITURA_TENTATIVAS = 2;                         // tentativas se o sensor falhar
+const unsigned long ESPERA_ENTRE_TENTATIVAS_MS = 1200UL;  // DHT11 precisa de >= 1 s entre leituras
+const int MAX_CICLOS_COM_FALHA = 60;                      // 60 ciclos de 5 s (~5 min) sem enviar a API -> reinicia
 
 const char* mqttServer = "mqtt3.thingspeak.com";
 const int   mqttPort   = 1883;
@@ -30,6 +36,8 @@ WiFiClient espClient;
 PubSubClient mqtt(espClient);
 
 unsigned long ultimaColeta = 0;
+unsigned long ultimoThingSpeak = 0;
+unsigned long esperaThingSpeakMs = 0;   // 0 = publica ja na primeira leitura
 int ciclosComFalha = 0;
 
 bool conectarWiFi(unsigned long timeoutMs = 15000) {
@@ -66,7 +74,7 @@ bool lerSensor(float &temperatura, float &umidade) {
       return true;
     }
     Serial.printf("[DHT] Falha na leitura (tentativa %d/%d)\n", i, LEITURA_TENTATIVAS);
-    delay(2000);
+    delay(ESPERA_ENTRE_TENTATIVAS_MS);
   }
   return false;
 }
@@ -78,10 +86,18 @@ bool enviarParaApi(float temperatura, float umidade) {
            "{\"device_id\":\"%s\",\"temperatura\":%.1f,\"umidade\":%.1f}",
            SECRET_DEVICE_ID, temperatura, umidade);
 
-  WiFiClient cliente;
+  // Na nuvem a API usa HTTPS (https://...). Em rede local continua valendo http://IP:8000/...
+  WiFiClient clientePlano;
+  WiFiClientSecure clienteSeguro;
+  const bool usaHttps = String(SECRET_API_URL).startsWith("https://");
+  // setInsecure(): criptografa, mas nao valida o certificado (simples para a demo).
+  // Para validar de verdade, troque por clienteSeguro.setCACert(<certificado raiz em PEM>).
+  if (usaHttps) clienteSeguro.setInsecure();
+
   HTTPClient http;
-  http.setTimeout(8000);
-  if (!http.begin(cliente, SECRET_API_URL)) {
+  http.setTimeout(8000);   // handshake TLS + API "acordando" na nuvem; se passar disso, desiste e tenta no proximo ciclo
+  bool iniciou = usaHttps ? http.begin(clienteSeguro, SECRET_API_URL) : http.begin(clientePlano, SECRET_API_URL);
+  if (!iniciou) {
     Serial.println("[API] URL invalida.");
     return false;
   }
@@ -101,12 +117,12 @@ bool enviarParaApi(float temperatura, float umidade) {
   return ok;
 }
 
-// Envio secundario: ThingSpeak via MQTT (uma tentativa, sem travar)
-void enviarParaThingSpeak(float temperatura, float umidade) {
+// Envio secundario: ThingSpeak via MQTT (uma tentativa, sem travar). Retorna true se publicou.
+bool enviarParaThingSpeak(float temperatura, float umidade) {
   if (!mqtt.connected()) {
     if (!mqtt.connect(SECRET_MQTT_CLIENT_ID, SECRET_MQTT_USERNAME, SECRET_MQTT_PASSWORD)) {
-      Serial.printf("[ThingSpeak] Falha ao conectar (estado %d). Ignorando neste ciclo.\n", mqtt.state());
-      return;
+      Serial.printf("[ThingSpeak] Falha ao conectar (estado %d). Ignorando por enquanto.\n", mqtt.state());
+      return false;
     }
   }
   char payload[100];
@@ -115,25 +131,28 @@ void enviarParaThingSpeak(float temperatura, float umidade) {
   bool ok = mqtt.publish(topico.c_str(), payload);
   Serial.printf("[ThingSpeak] %s -> %s\n", ok ? "Publicado" : "Falha ao publicar", payload);
   mqtt.loop();
+  return ok;
 }
 
 void setup() {
   Serial.begin(115200);
   delay(500);
   Serial.println("\n=== Safra ESP32 ===");
-  Serial.printf("Dispositivo: %s | Intervalo: %lu s\n", SECRET_DEVICE_ID, INTERVALO_MS / 1000UL);
+  Serial.printf("Dispositivo: %s | API a cada %lu s | ThingSpeak a cada %lu s\n",
+                SECRET_DEVICE_ID, INTERVALO_API_MS / 1000UL, INTERVALO_THINGSPEAK_MS / 1000UL);
 
   dht.begin();
   WiFi.setAutoReconnect(true);
   mqtt.setServer(mqttServer, mqttPort);
-  mqtt.setSocketTimeout(5);
+  mqtt.setSocketTimeout(2);   // se o ThingSpeak nao responder, nao segura o envio da API por muito tempo
   conectarWiFi();
 
-  ultimaColeta = millis() - INTERVALO_MS;   // primeira coleta logo ao ligar
+  ultimaColeta = millis() - INTERVALO_API_MS;   // primeira coleta logo ao ligar
 }
 
 void loop() {
-  if (millis() - ultimaColeta < INTERVALO_MS) {
+  if (millis() - ultimaColeta < INTERVALO_API_MS) {
+    if (mqtt.connected()) mqtt.loop();   // mantem a conexao MQTT viva entre as publicacoes
     delay(100);
     return;
   }
@@ -147,8 +166,15 @@ void loop() {
   } else {
     Serial.printf("[DHT] Temperatura: %.1f C | Umidade: %.1f %%\n", temperatura, umidade);
     if (conectarWiFi()) {
+      // 1) API primeiro e sempre: e ela que deixa o site em tempo real
       enviouApi = enviarParaApi(temperatura, umidade);
-      enviarParaThingSpeak(temperatura, umidade);
+
+      // 2) ThingSpeak so no ritmo dele (20 s); se falhar, espera 60 s para nao atrasar a API
+      if (millis() - ultimoThingSpeak >= esperaThingSpeakMs) {
+        ultimoThingSpeak = millis();
+        bool okTS = enviarParaThingSpeak(temperatura, umidade);
+        esperaThingSpeakMs = okTS ? INTERVALO_THINGSPEAK_MS : ESPERA_THINGSPEAK_FALHA;
+      }
     }
   }
 

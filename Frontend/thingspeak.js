@@ -16,7 +16,7 @@
    data-ts-grafico="temperatura|umidade" -> gráfico de linha com as últimas leituras
 */
 (function () {
-    const API = "http://localhost:3001/thingspeak";
+    const API = (window.SAFRA_API_NODE || "http://localhost:3001").replace(/\/$/, "") + "/thingspeak";
     const INTERVALO_MS = 30000;   // atualiza a cada 30 s
     const LEITURAS = 60;          // igual ao padrão dos gráficos do ThingSpeak
     const ESP32_OFFLINE_APOS_MIN = 15;
@@ -210,6 +210,7 @@
     }
 
     function marcarOffline(motivo) {
+        if (tempoRealOk) { estado("status-thingspeak", false); return; }
         ultimaLeitura = null;
         estado("status-thingspeak", false);
         estado("status-esp32", false);
@@ -236,9 +237,9 @@
             const temp = ultima.temperatura;
             const umid = ultima.umidade;
 
-            texto("temperatura", `${Math.round(temp)}°C`);
-            if (umid !== null) texto("umidade", `${Math.round(umid)}%`);
-            ultimaLeitura = ultima;
+            if (!tempoRealOk) texto("temperatura", `${Math.round(temp)}°C`);
+            if (umid !== null && !tempoRealOk) texto("umidade", `${Math.round(umid)}%`);
+            if (!tempoRealOk) ultimaLeitura = ultima;
             ultimoSync = Date.now();
             renderTempos();
             texto("condicao-umidade", condicaoUmidade(umid));
@@ -249,7 +250,7 @@
             const esp32Online = dados.status
                 ? dados.status.esp32 === "online"
                 : minutos <= ESP32_OFFLINE_APOS_MIN;
-            estado("status-esp32", esp32Online);
+            if (!tempoRealOk) estado("status-esp32", esp32Online);
 
             const serie = (campo) => leituras
                 .filter(l => l[campo] !== null && !Number.isNaN(l[campo]))
@@ -266,11 +267,41 @@
         }
     }
 
+    // ===== Tempo real do ESP32: consulta a API Safra (porta 8000) a cada 2 s =====
+    // O ESP32 envia para a API a cada 5 s; a API diz se ele está online (limite LEITURAS_OFFLINE_SEG).
+    // Se a API não responder, o código antigo (ThingSpeak, a cada 30 s) continua valendo como reserva.
+    const API_TEMPO_REAL = (window.SAFRA_API_ANALISTA || "http://localhost:8000").replace(/\/$/, "") + "/api/leituras/ultima";
+    const TEMPO_REAL_MS = 2000;
+    let tempoRealOk = false;
+
+    async function atualizarTempoReal() {
+        if (document.hidden) return;
+        try {
+            const resp = await fetch(API_TEMPO_REAL, {
+                headers: { Authorization: `Bearer ${sessionStorage.getItem("safra_token") || ""}` }
+            });
+            if (!resp.ok) throw new Error("HTTP " + resp.status);
+            const u = await resp.json();
+            tempoRealOk = true;
+            ultimaLeitura = u;
+            ultimoSync = Date.now();
+            texto("temperatura", `${Math.round(u.temperatura)}°C`);
+            texto("umidade", `${Math.round(u.umidade)}%`);
+            texto("condicao-umidade", condicaoUmidade(u.umidade));
+            estado("status-esp32", u.online);
+            renderTempos();
+        } catch (e) {
+            tempoRealOk = false;
+        }
+    }
+
     document.addEventListener("DOMContentLoaded", () => {
         renderTempos();
         atualizar();
         setInterval(atualizar, INTERVALO_MS);
         setInterval(renderTempos, 1000);
+        atualizarTempoReal();
+        setInterval(atualizarTempoReal, TEMPO_REAL_MS);
         // o botão "Atualizar" do Produtor também força nova leitura
         document.querySelectorAll("#btnAtualizar, .btn-atualizar")
             .forEach(b => b.addEventListener("click", atualizar));

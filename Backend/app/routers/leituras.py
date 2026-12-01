@@ -9,7 +9,7 @@
 O banco é acessado só por aqui (o navegador nunca fala com o MySQL).
 Configuração por variável de ambiente (.env):
   ESP32_API_KEY        chave que o ESP32 envia no cabeçalho X-API-Key (obrigatória p/ o POST)
-  LEITURAS_OFFLINE_MIN minutos sem dados para considerar o ESP32 offline (padrão 5)
+  LEITURAS_OFFLINE_SEG segundos sem dados para considerar o ESP32 offline (padrão 10)
 """
 import hmac
 import logging
@@ -166,7 +166,7 @@ def _comunicacao(ultima: datetime | None) -> dict:
     """Indicador de última comunicação: quanto tempo faz e se o ESP32 ainda está enviando."""
     if ultima is None:
         return {"segundos_desde_ultima": None, "online": False}
-    limite = float(os.getenv("LEITURAS_OFFLINE_MIN", "5")) * 60
+    limite = float(os.getenv("LEITURAS_OFFLINE_SEG", "10"))
     seg = max(0, int((_agora() - ultima).total_seconds()))
     return {"segundos_desde_ultima": seg, "online": seg <= limite}
 

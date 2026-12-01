@@ -9,7 +9,11 @@ const pool = mysql.createPool({
   port: process.env.DB_PORT,
   waitForConnections: true,
   connectionLimit: 10,
-  timezone: 'Z'
+  timezone: 'Z',
+  // Bancos gerenciados na nuvem exigem TLS: DB_SSL=true (e, se o provedor usar CA própria, DB_SSL_CA = PEM)
+  ssl: process.env.DB_SSL === 'true'
+    ? { rejectUnauthorized: true, ...(process.env.DB_SSL_CA ? { ca: process.env.DB_SSL_CA.replace(/\\n/g, '\n') } : {}) }
+    : undefined
 });
 
 module.exports = pool;

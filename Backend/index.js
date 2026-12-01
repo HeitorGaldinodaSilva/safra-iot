@@ -7,13 +7,19 @@ const { criarDoisFatores } = require('./controles/dois-fatores');
 const { criarDispositivos } = require('./controles/dispositivos');
 
 const app = express();
-app.use(cors());
+// CORS: em produção, CORS_ORIGINS = URL do site (ex.: https://safra-web.onrender.com). Vazio = aberto (só em dev).
+const _origens = (process.env.CORS_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean);
+app.set('trust proxy', 1);   // atrás do proxy HTTPS do provedor (IP real do cliente)
+app.use(cors(_origens.length ? { origin: _origens } : undefined));
 // limite maior: a foto de perfil chega como texto (base64)
 app.use(express.json({ limit: '2mb' }));
 
 app.get('/', (req, res) => {
   res.json({ mensagem: 'API do Safra VSF rodando!' });
 });
+
+// Verificação de saúde (usada pelo provedor de nuvem). Não toca no banco.
+app.get('/saude', (req, res) => res.json({ status: 'ok' }));
 
 app.get('/teste-banco', async (req, res) => {
   try {

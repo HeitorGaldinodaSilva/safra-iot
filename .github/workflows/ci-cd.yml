@@ -1,0 +1,90 @@
+name: CI/CD
+
+# CI: a cada push e pull request (instala dependências, build e testes).
+# CD: só em push na branch main, depois que TODOS os testes passaram, dispara o deploy no Render.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  api-fastapi:
+    name: FastAPI (instalar + testes)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: Backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: Backend/requirements.txt }
+      - run: pip install -r requirements.txt
+      - run: python -m compileall -q app            # "build": o código compila
+      - run: python -m pytest -q
+
+  api-node:
+    name: Node (instalar + build)
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: Backend } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: Backend/package-lock.json }
+      - run: npm ci
+      - run: npm test                                # verificação de sintaxe dos arquivos principais
+
+  site:
+    name: Site (build)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Gerar site/ com URLs de exemplo
+        env: { NODE_API_URL: "https://exemplo-node.onrender.com", FASTAPI_URL: "https://exemplo-api.onrender.com" }
+        run: bash scripts/gerar-config-frontend.sh
+      - name: Conferir arquivos e que não sobrou localhost
+        run: |
+          test -f site/index.html && test -f site/Frontend/Login/login.html
+          grep -q "exemplo-node.onrender.com" site/Frontend/config.js
+          ! grep -n "localhost" site/Frontend/config.js
+
+  deploy:
+    name: Deploy (Render)
+    needs: [api-fastapi, api-node, site]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Disparar deploy dos 3 serviços
+        env:
+          HOOK_NODE: ${{ secrets.RENDER_DEPLOY_HOOK_NODE }}
+          HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_FASTAPI }}
+          HOOK_WEB: ${{ secrets.RENDER_DEPLOY_HOOK_WEB }}
+        run: |
+          for h in "$HOOK_NODE" "$HOOK_API" "$HOOK_WEB"; do
+            test -n "$h" || { echo "::error::Secret de deploy hook ausente"; exit 1; }
+            curl -fsS -X POST "$h" > /dev/null
+          done
+          echo "Deploys disparados."
+      - name: Teste de fumaça (espera o serviço subir)
+        env:
+          FASTAPI_URL: ${{ vars.FASTAPI_URL }}
+          NODE_API_URL: ${{ vars.NODE_API_URL }}
+          WEB_URL: ${{ vars.WEB_URL }}
+        run: |
+          check() { # url, tentativas
+            for i in $(seq 1 "$2"); do
+              code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "$1" || true)
+              [ "$code" = "200" ] && { echo "OK  $1"; return 0; }
+              echo "...$1 -> $code (tentativa $i)"; sleep 15
+            done
+            echo "::error::$1 não respondeu 200"; return 1
+          }
+          check "$NODE_API_URL/saude" 24
+          check "$FASTAPI_URL/saude" 24
+          check "$WEB_URL/Frontend/Login/login.html" 24
+          curl -fsS "$FASTAPI_URL/api/status" | tee /dev/stderr | grep -q '"banco":"ok"'

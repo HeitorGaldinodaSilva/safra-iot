@@ -15,7 +15,7 @@
 (() => {
     "use strict";
 
-    const API = "http://localhost:3001";
+    const API = (window.SAFRA_API_NODE || "http://localhost:3001").replace(/\/$/, "");
     const PAGINA_LOGIN = "/Frontend/Login/login.html";
 
     const raiz = document.querySelector("[data-config-page]");

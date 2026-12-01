@@ -668,7 +668,7 @@ document.addEventListener("DOMContentLoaded", () => {
     // DADOS REAIS (sensor DHT11 do ESP32, via backend /thingspeak)
     // =====================================================
 
-    const API_TS = "http://localhost:3001/thingspeak";
+    const API_TS = (window.SAFRA_API_NODE || "http://localhost:3001").replace(/\/$/, "") + "/thingspeak";
     const NOME_FONTE = "Sensor DHT11 (ESP32)";
 
     async function buscarLeituras(quantidade) {

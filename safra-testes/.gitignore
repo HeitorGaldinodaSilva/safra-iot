@@ -1,0 +1,5 @@
+node_modules/
+cypress.env.json
+api/local.postman_environment.json
+cypress/evidencias/
+api/relatorios/

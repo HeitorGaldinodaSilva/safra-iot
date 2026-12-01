@@ -5,3 +5,9 @@ __pycache__/
 .venv/
 .pytest_cache/
 seguranca/testes/.estado-otp.json
+ESP32/safra_esp32/arduino_secrets.h
+safra-testes/cypress.env.json
+safra-testes/node_modules/
+site/
+
+azure.env

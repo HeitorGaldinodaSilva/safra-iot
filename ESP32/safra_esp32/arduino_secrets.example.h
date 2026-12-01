@@ -13,6 +13,8 @@
 #define SECRET_CHANNEL_ID     0000000
 
 // API Safra
-#define SECRET_API_URL   "http://192.168.43.10:8000/api/leituras"   // IP do PC (ipconfig -> IPv4)
+// Local:  "http://192.168.43.10:8000/api/leituras"   (IP do PC, ipconfig -> IPv4)
+// Nuvem:  "https://SEU-SERVICO-API.onrender.com/api/leituras"   (HTTPS, sem porta)
+#define SECRET_API_URL   "https://SEU-SERVICO-API.onrender.com/api/leituras"
 #define SECRET_API_KEY   "MESMA_CHAVE_DO_ESP32_API_KEY_NO_ENV"
 #define SECRET_DEVICE_ID "ESP32_01"

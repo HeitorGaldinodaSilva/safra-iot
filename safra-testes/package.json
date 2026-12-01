@@ -1,0 +1,22 @@
+{
+  "name": "safra-testes",
+  "version": "1.0.0",
+  "description": "Automação de testes do Safra (UI com Cypress, API com Newman)",
+  "scripts": {
+    "cy:open": "cypress open",
+    "test:ui": "cypress run",
+    "test:api": "newman run api/Safra_API.postman_collection.json -e api/local.postman_environment.json -r cli,htmlextra,junit --reporter-htmlextra-export api/relatorios/newman-html.html --reporter-junit-export api/relatorios/newman-junit.xml",
+    "test:api:dados": "newman run api/Safra_API_dados.postman_collection.json -e api/local.postman_environment.json -d api/dados/leituras-borda.csv --folder 03b_Borda_CT23 -r cli,htmlextra --reporter-htmlextra-export api/relatorios/newman-borda.html && newman run api/Safra_API_dados.postman_collection.json -e api/local.postman_environment.json -d api/dados/device_id.csv --folder 03c_DeviceId_CT24 -r cli,htmlextra --reporter-htmlextra-export api/relatorios/newman-deviceid.html",
+    "test:seguranca": "node scripts/verificar-senha-hash.js && node scripts/verificar-pacote.js",
+    "test:otp": "FASE=depois node ../seguranca/testes/teste-otp.js",
+    "test:idor": "FASE=depois node ../seguranca/testes/teste-idor.js",
+    "test:tudo": "npm run test:ui && npm run test:api && npm run test:api:dados && npm run test:seguranca"
+  },
+  "devDependencies": {
+    "cypress": "^13.15.0",
+    "newman": "^6.2.1",
+    "newman-reporter-htmlextra": "^1.23.1",
+    "mysql2": "^3.11.0",
+    "dotenv": "^16.4.5"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "id": 1,
+  "device_id": "ESP32_01",
+  "temperatura": 45.0,
+  "umidade": 30.0,
+  "data_hora": "2026-11-26T12:00:00Z",
+  "segundos_desde_ultima": 60,
+  "online": true
+}

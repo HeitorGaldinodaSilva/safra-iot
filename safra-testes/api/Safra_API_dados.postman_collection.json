@@ -1,0 +1,82 @@
+{
+ "info": {
+  "name": "Safra API - dados de teste",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "item": [
+  {
+   "name": "03b_Borda_CT23",
+   "item": [
+    {
+     "name": "CT23 POST faixa {{temperatura}} / {{umidade}} => {{esperado}}",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_api}}/api/leituras",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"device_id\":\"ESP32_01\",\"temperatura\":{{temperatura}},\"umidade\":{{umidade}}}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status esperado para a faixa da RNF01\", () => pm.response.to.have.status(parseInt(pm.iterationData.get(\"esperado\"))));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "03c_DeviceId_CT24",
+   "item": [
+    {
+     "name": "CT24 POST device_id \"{{device_id}}\" => {{esperado}}",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_api}}/api/leituras",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"device_id\":\"{{device_id}}\",\"temperatura\":28,\"umidade\":60}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status esperado\", () => pm.response.to.have.status(parseInt(pm.iterationData.get(\"esperado\"))));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

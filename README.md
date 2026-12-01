@@ -199,3 +199,58 @@ Também há a collection `Postman/Safra_API_Leituras.postman_collection.json` (d
 | ESP32 não conecta na API | Mesmo Wi-Fi que o PC, IP correto em `SECRET_API_URL` e porta 8000 liberada no firewall |
 | Dashboard diz "A API exige login" | Defina `LEITURAS_GET_PUBLICO=true` no `.env` e reinicie a API |
 | Selo "ESP32 sem comunicação" | Nenhuma leitura nos últimos `LEITURAS_OFFLINE_MIN` minutos: confira se o ESP32 está ligado e na rede |
+
+---
+
+## ☁️ Nuvem (Projeto Integrador – Computação em Nuvem)
+
+**URL do sistema:** `https://safra-web.onrender.com` *(preencher com a URL real)* · API de leituras: `https://safra-fastapi.onrender.com/docs`
+
+### Arquitetura
+
+```
+ESP32 + DHT11 ──HTTPS POST /api/leituras (X-API-Key)──► safra-fastapi (Render, PaaS) ──TLS──► MySQL gerenciado (Aiven, DBaaS)
+Navegador ──HTTPS──► safra-web (Render Static Site)                 ▲                              ▲
+        └─────HTTPS (token de login)──► safra-node-api (Render, PaaS) ───────TLS────────────────────┘
+GitHub (main) ──GitHub Actions: testes ──► Deploy Hook ──► Render (3 serviços)
+```
+
+| Componente | Serviço | Modelo | Por quê |
+|---|---|---|---|
+| Frontend (HTML/JS/PWA) | Render Static Site | PaaS | Sem servidor para administrar; HTTPS e CDN inclusos |
+| API Node (login, usuários, 2FA) | Render Web Service | PaaS | Só enviamos o código; o provedor cuida de SO, TLS e escala |
+| API FastAPI (leituras, alertas, modelos) | Render Web Service | PaaS | Idem |
+| Banco MySQL | Aiven for MySQL (plano gratuito) | PaaS/DBaaS (gerenciado) | O projeto usa MySQL; backups e TLS gerenciados |
+| Código/CI | GitHub + GitHub Actions | SaaS | Versionamento e pipeline |
+
+**Implantação:** nuvem **pública** (multicloud simples: Render + Aiven + GitHub). Custo baixo, sem hardware próprio e sem exigência de isolamento privado.
+
+### Pipeline (CI/CD)
+
+`.github/workflows/ci-cd.yml` roda em todo *push* e *pull request*: instala dependências → build → testes (`pytest` na FastAPI, verificação de sintaxe no Node, geração do site). Em *push* na **main**, e só se tudo passou, o job `deploy` chama os *Deploy Hooks* do Render e faz um teste de fumaça (`/saude`, `/api/status`). `healthcheck.yml` consulta a produção a cada 10 min e fica vermelho (e-mail) se a API ou o banco cair. Execuções: aba **Actions** do repositório.
+
+### Refazer o deploy do zero
+
+1. **Banco:** crie um MySQL gratuito na Aiven. Anote host, porta, usuário, senha e nome do banco.
+2. **Esquema:** do banco local gere `mysqldump -u USUARIO -p --no-data NOME_DO_BANCO > Backend/sql/schema-completo.sql` (contém `usuario`, `log_sistema`, etc.). Depois, com as variáveis `DB_*` e `DB_SSL=true` no ambiente: `cd Backend && npm ci && npm run db:init`. Crie o primeiro usuário administrador pelo SQL.
+3. **Render:** *New → Blueprint* → este repositório (`render.yaml`). Preencha os valores pedidos (`DB_*`, `TOTP_CHAVE`, `CODIGO_MISSAO`, ThingSpeak). Depois de criados, ajuste: `NODE_API_URL` e `FASTAPI_URL` (URLs reais dos serviços), `CORS_ORIGINS` (URL do site). `ESP32_API_KEY` é gerada pelo Render.
+4. **GitHub:** em *Settings → Secrets and variables → Actions*: secrets `RENDER_DEPLOY_HOOK_NODE`, `RENDER_DEPLOY_HOOK_FASTAPI`, `RENDER_DEPLOY_HOOK_WEB` (Render → serviço → Settings → Deploy Hook) e variables `NODE_API_URL`, `FASTAPI_URL`, `WEB_URL`. Crie o *environment* `production`.
+5. **ESP32:** em `arduino_secrets.h`, `SECRET_API_URL = "https://safra-fastapi.onrender.com/api/leituras"` e `SECRET_API_KEY` = valor de `ESP32_API_KEY` (painel do Render).
+6. Faça *push* na `main`: o pipeline publica tudo.
+
+### Variáveis de ambiente (sem valores)
+
+Veja `Backend/.env.example`. Em produção ficam **no painel do Render** (segredos) e **nos Secrets do GitHub** (hooks); nada disso vai para o código. Específicas da nuvem: `DB_SSL`, `DB_SSL_CA`, `CORS_ORIGINS`, `NODE_API_URL`, `LEITURAS_OFFLINE_SEG`, `LEITURAS_GET_PUBLICO=false`.
+
+### Logs, saúde e ESP32 online/offline
+
+- **Logs:** Render → cada serviço → *Logs* (tempo real).
+- **Saúde:** `GET /saude` (Node e FastAPI, usado pelo Render) e `GET /api/status` (inclui banco e `ultima_leitura`).
+- **ESP32 online/offline:** o ESP32 envia a cada 5 s; a API marca **offline** se passar `LEITURAS_OFFLINE_SEG` (30 s na nuvem) sem leitura. O site consulta `/api/leituras/ultima` a cada 2 s.
+
+### Segurança, backup e escalabilidade (resumo)
+
+- Menor privilégio: usuário do banco só com permissões no schema do projeto; ESP32 só tem a chave de escrita `X-API-Key`; consultas exigem login (`LEITURAS_GET_PUBLICO=false`); `permissions: contents: read` no pipeline.
+- Backups: backups automáticos do plano gerenciado do banco (conferir retenção do plano) + `mysqldump` manual antes de mudanças grandes.
+- Escala: vertical (planos maiores do Render) e horizontal (mais instâncias). **Limite atual:** as sessões de login ficam na memória do Node, então só 1 instância; para escalar, mover as sessões para o banco/Redis. No plano gratuito os serviços "dormem" após ~15 min sem uso (o `healthcheck.yml` e o ESP32 reduzem isso).
+- Custos: usar a calculadora do Render/Aiven para (a) uso atual e (b) 10× usuários e anexar as capturas ao relatório.

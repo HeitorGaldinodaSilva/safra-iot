@@ -1,0 +1,27 @@
+name: Health check (alerta)
+
+# A cada 10 min consulta a produção. Se a API ou o banco falhar, a execução fica VERMELHA e o GitHub
+# envia e-mail aos integrantes (Settings > Notifications > Actions). Também evita o plano grátis "dormir".
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  producao:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Node, FastAPI, banco e site
+        env:
+          FASTAPI_URL: ${{ vars.FASTAPI_URL }}
+          NODE_API_URL: ${{ vars.NODE_API_URL }}
+          WEB_URL: ${{ vars.WEB_URL }}
+        run: |
+          test -n "$FASTAPI_URL" || { echo "Variáveis FASTAPI_URL/NODE_API_URL/WEB_URL não configuradas"; exit 1; }
+          curl -fsS --retry 3 --retry-delay 20 --retry-all-errors --max-time 60 "$NODE_API_URL/saude"
+          curl -fsS --retry 3 --retry-delay 20 --retry-all-errors --max-time 60 "$WEB_URL/Frontend/Login/login.html" -o /dev/null
+          curl -fsS --retry 3 --retry-delay 20 --retry-all-errors --max-time 60 "$FASTAPI_URL/api/status" | tee status.json
+          grep -q '"banco":"ok"' status.json || { echo "::error::Banco indisponível"; exit 1; }

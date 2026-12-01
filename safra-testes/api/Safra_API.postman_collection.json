@@ -1,0 +1,1717 @@
+{
+ "info": {
+  "name": "Safra API (AV2)",
+  "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+ },
+ "item": [
+  {
+   "name": "01_Auth",
+   "item": [
+    {
+     "name": "CT01 POST /login produtor (válido)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/login",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"email\": \"{{email_produtor}}\", \"senha\": \"{{senha_produtor}}\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+         "const j = pm.response.json();",
+         "pm.test(\"sucesso e token\", () => { pm.expect(j.sucesso).to.eql(true); pm.expect(j.token).to.be.a(\"string\"); });",
+         "pm.test(\"perfil esperado\", () => pm.expect(String(j.usuario.perfil).toLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g,\"\")).to.include(\"produtor\"));",
+         "pm.environment.set(\"token_produtor\", j.token);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT02 POST /login analista (válido)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/login",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"email\": \"{{email_analista}}\", \"senha\": \"{{senha_analista}}\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+         "const j = pm.response.json();",
+         "pm.test(\"sucesso e token\", () => { pm.expect(j.sucesso).to.eql(true); pm.expect(j.token).to.be.a(\"string\"); });",
+         "pm.test(\"perfil esperado\", () => pm.expect(String(j.usuario.perfil).toLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g,\"\")).to.include(\"analista\"));",
+         "pm.environment.set(\"token_analista\", j.token);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT03 POST /login adm (válido)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/login",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"email\": \"{{email_adm}}\", \"senha\": \"{{senha_adm}}\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+         "const j = pm.response.json();",
+         "pm.test(\"sucesso e token\", () => { pm.expect(j.sucesso).to.eql(true); pm.expect(j.token).to.be.a(\"string\"); });",
+         "pm.test(\"perfil esperado\", () => pm.expect(String(j.usuario.perfil).toLowerCase().normalize(\"NFD\").replace(/[\\u0300-\\u036f]/g,\"\")).to.include(\"admin\"));",
+         "pm.environment.set(\"token_adm\", j.token);"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT04 POST /login senha incorreta",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/login",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"email\": \"{{email_produtor}}\", \"senha\": \"senha-errada-xyz\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 401\", () => pm.response.to.have.status(401));",
+         "pm.test(\"sucesso=false e sem token\", () => { const j = pm.response.json(); pm.expect(j.sucesso).to.eql(false); pm.expect(j.token).to.be.undefined; });"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT05 POST /login campos vazios",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/login",
+      "body": {
+       "mode": "raw",
+       "raw": "{}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 400\", () => pm.response.to.have.status(400));",
+         "pm.test(\"mensagem de erro\", () => pm.expect(pm.response.json().erro).to.be.a(\"string\"));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT06 POST /login usuário inativo",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/login",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"email\": \"{{email_inativo}}\", \"senha\": \"{{senha_inativo}}\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (!pm.environment.get(\"email_inativo\")) { pm.test.skip(\"variável email_inativo não configurada (CT bloqueado)\"); }",
+         "if (pm.environment.get(\"email_inativo\")) { pm.test(\"Status 403\", () => pm.response.to.have.status(403)); }"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "02_2FA",
+   "item": [
+    {
+     "name": "CT08 POST /login (usuário com 2FA) exige segundo fator",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/login",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"email\": \"{{email_2fa}}\", \"senha\": \"{{senha_2fa}}\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (!pm.environment.get(\"email_2fa\")) { pm.test.skip(\"variável email_2fa não configurada (CT bloqueado)\"); }",
+         "if (pm.environment.get(\"email_2fa\")) { const j = pm.response.json(); pm.test(\"requer_2fa e desafio, sem token\", () => { pm.expect(j.requer_2fa).to.eql(true); pm.expect(j.desafio).to.be.a(\"string\"); pm.expect(j.token).to.be.undefined; }); pm.environment.set(\"desafio\", j.desafio); }"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT08 POST /login/2fa código inválido (tentativa 1)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/login/2fa",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"desafio\": \"{{desafio}}\", \"codigo\": \"000000\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (!pm.environment.get(\"email_2fa\")) { pm.test.skip(\"variável email_2fa não configurada (CT bloqueado)\"); }",
+         "if (pm.environment.get(\"email_2fa\")) {",
+         "  pm.test(\"Status 401\", () => pm.expect([401]).to.include(pm.response.code));",
+         "  pm.test(\"sem token\", () => pm.expect(pm.response.json().token).to.be.undefined);",
+         "}"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT10 POST /login/2fa código inválido (tentativa 2)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/login/2fa",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"desafio\": \"{{desafio}}\", \"codigo\": \"000000\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (!pm.environment.get(\"email_2fa\")) { pm.test.skip(\"variável email_2fa não configurada (CT bloqueado)\"); }",
+         "if (pm.environment.get(\"email_2fa\")) {",
+         "  pm.test(\"Status 401 ou 429\", () => pm.expect([401, 429]).to.include(pm.response.code));",
+         "  pm.test(\"sem token\", () => pm.expect(pm.response.json().token).to.be.undefined);",
+         "}"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT10 POST /login/2fa código inválido (tentativa 3)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/login/2fa",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"desafio\": \"{{desafio}}\", \"codigo\": \"000000\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (!pm.environment.get(\"email_2fa\")) { pm.test.skip(\"variável email_2fa não configurada (CT bloqueado)\"); }",
+         "if (pm.environment.get(\"email_2fa\")) {",
+         "  pm.test(\"Status 401 ou 429\", () => pm.expect([401, 429]).to.include(pm.response.code));",
+         "  pm.test(\"sem token\", () => pm.expect(pm.response.json().token).to.be.undefined);",
+         "}"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT10 POST /login/2fa código inválido (tentativa 4)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/login/2fa",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"desafio\": \"{{desafio}}\", \"codigo\": \"000000\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (!pm.environment.get(\"email_2fa\")) { pm.test.skip(\"variável email_2fa não configurada (CT bloqueado)\"); }",
+         "if (pm.environment.get(\"email_2fa\")) {",
+         "  pm.test(\"Status 401 ou 429\", () => pm.expect([401, 429]).to.include(pm.response.code));",
+         "  pm.test(\"sem token\", () => pm.expect(pm.response.json().token).to.be.undefined);",
+         "}"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT10 POST /login/2fa código inválido (tentativa 5)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/login/2fa",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"desafio\": \"{{desafio}}\", \"codigo\": \"000000\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (!pm.environment.get(\"email_2fa\")) { pm.test.skip(\"variável email_2fa não configurada (CT bloqueado)\"); }",
+         "if (pm.environment.get(\"email_2fa\")) {",
+         "  pm.test(\"Status 401 ou 429\", () => pm.expect([401, 429]).to.include(pm.response.code));",
+         "  pm.test(\"sem token\", () => pm.expect(pm.response.json().token).to.be.undefined);",
+         "}"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT10 POST /login/2fa código inválido (tentativa 6)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/login/2fa",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"desafio\": \"{{desafio}}\", \"codigo\": \"000000\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (!pm.environment.get(\"email_2fa\")) { pm.test.skip(\"variável email_2fa não configurada (CT bloqueado)\"); }",
+         "if (pm.environment.get(\"email_2fa\")) {",
+         "  pm.test(\"Status 429 ou 401\", () => pm.expect([429, 401]).to.include(pm.response.code));",
+         "  pm.test(\"sem token\", () => pm.expect(pm.response.json().token).to.be.undefined);",
+         "}"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT10 POST /login após bloqueio (usuário bloqueado por tempo)",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/login",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"email\": \"{{email_2fa}}\", \"senha\": \"{{senha_2fa}}\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "if (!pm.environment.get(\"email_2fa\")) { pm.test.skip(\"variável email_2fa não configurada (CT bloqueado)\"); }",
+         "if (pm.environment.get(\"email_2fa\")) { pm.test(\"login em duas etapas continua exigindo 2FA ou está bloqueado\", () => pm.expect([200,429]).to.include(pm.response.code)); }"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "03_Leituras",
+   "item": [
+    {
+     "name": "CT18 POST /api/leituras válida",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_api}}/api/leituras",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"device_id\": \"ESP32_01\", \"temperatura\": 28.5, \"umidade\": 65.2}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+         "const j = pm.response.json();",
+         "pm.test(\"sucesso, id e data_hora\", () => { pm.expect(j.sucesso).to.eql(true); pm.expect(j.leitura.id).to.be.a(\"number\"); pm.expect(j.leitura.data_hora).to.match(/Z$/); });",
+         "pm.test(\"valores gravados\", () => { pm.expect(j.leitura.temperatura).to.eql(28.5); pm.expect(j.leitura.umidade).to.eql(65.2); });"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT19 POST /api/leituras sem X-API-Key",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_api}}/api/leituras",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"device_id\": \"ESP32_01\", \"temperatura\": 28.5, \"umidade\": 65.2}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT20 POST /api/leituras chave inválida",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "chave-invalida"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_api}}/api/leituras",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"device_id\": \"ESP32_01\", \"temperatura\": 28.5, \"umidade\": 65.2}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT21 POST temperatura 999",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_api}}/api/leituras",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"device_id\": \"ESP32_01\", \"temperatura\": 999, \"umidade\": 65}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT22 POST umidade 150",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_api}}/api/leituras",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"device_id\": \"ESP32_01\", \"temperatura\": 28, \"umidade\": 150}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT25a POST temperatura texto",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_api}}/api/leituras",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"device_id\":\"ESP32_01\",\"temperatura\":\"abc\",\"umidade\":60}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT25b POST umidade nula",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_api}}/api/leituras",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"device_id\":\"ESP32_01\",\"temperatura\":28,\"umidade\":null}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT23a Borda: 60 °C (limite RNF01) aceito",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_api}}/api/leituras",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"device_id\": \"ESP32_01\", \"temperatura\": 60, \"umidade\": 50}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 201\", () => pm.response.to.have.status(201));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT23b Borda: 61 °C (acima da RNF01) deve ser rejeitado",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_api}}/api/leituras",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"device_id\": \"ESP32_01\", \"temperatura\": 61, \"umidade\": 50}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT23c Borda: -11 °C (abaixo da RNF01) deve ser rejeitado",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "X-API-Key",
+        "value": "{{api_key}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_api}}/api/leituras",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"device_id\": \"ESP32_01\", \"temperatura\": -11, \"umidade\": 50}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT16 GET /api/leituras/ultima com indicador de comunicação",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       }
+      ],
+      "url": "{{base_url_api}}/api/leituras/ultima"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+         "const j = pm.response.json();",
+         "pm.test(\"tem temperatura, umidade e online\", () => { pm.expect(j).to.have.keys([\"id\",\"device_id\",\"temperatura\",\"umidade\",\"data_hora\",\"data_hora_local\",\"segundos_desde_ultima\",\"online\"]); });",
+         "pm.test(\"leitura recente => online\", () => pm.expect(j.online).to.eql(true));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT26a GET histórico 24h",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       }
+      ],
+      "url": "{{base_url_api}}/api/leituras?periodo=24h"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+         "const j = pm.response.json();",
+         "pm.test(\"estrutura\", () => { pm.expect(j.leituras).to.be.an(\"array\"); pm.expect(j.resumo.temperatura).to.have.keys([\"min\",\"max\",\"media\"]); });",
+         "pm.test(\"ordem de tempo\", () => { const t = j.leituras.map(x => x.data_hora); const s = [...t].sort(); pm.expect(t.join()).to.satisfy(x => x === s.join() || x === s.reverse().join()); });"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT26b GET histórico por datas",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       }
+      ],
+      "url": "{{base_url_api}}/api/leituras?inicio=2026-11-01&fim=2026-11-30&device_id=ESP32_01"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT26c GET histórico com data inválida",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       }
+      ],
+      "url": "{{base_url_api}}/api/leituras?inicio=31-31-2026"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT27 GET /api/leituras sem token deve ser negado",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{base_url_api}}/api/leituras"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 401 (consulta exige sessão)\", () => pm.response.to.have.status(401));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT28 GET /api/status público",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{base_url_api}}/api/status"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT29 GET /api/dispositivos",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       }
+      ],
+      "url": "{{base_url_api}}/api/dispositivos"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+         "pm.test(\"lista contém ESP32_01\", () => pm.expect(JSON.stringify(pm.response.json())).to.include(\"ESP32_01\"));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "04_Usuarios",
+   "item": [
+    {
+     "name": "CT36a GET /usuarios com Produtor",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       }
+      ],
+      "url": "{{base_url_node}}/usuarios"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT36b GET /usuarios com Analista",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_analista}}"
+       }
+      ],
+      "url": "{{base_url_node}}/usuarios"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT36c GET /usuarios sem token",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{base_url_node}}/usuarios"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT34 POST /usuarios (ADM) cria usuário",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_adm}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/usuarios",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"nome\":\"QA Automacao\",\"email\":\"{{email_novo}}\",\"telefone\":\"\",\"senha\":\"Senha#12345\",\"perfil\":\"Produtor\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 2xx\", () => pm.expect(pm.response.code).to.be.within(200,201));",
+         "const j = pm.response.json(); pm.test(\"sucesso\", () => pm.expect(j.sucesso).to.eql(true));",
+         "pm.environment.set(\"id_novo\", (j.usuario && j.usuario.id) || j.id);"
+        ]
+       }
+      },
+      {
+       "listen": "prerequest",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.environment.set(\"email_novo\", \"qa.auto.\" + Date.now() + \"@safra.test\");"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT35a PUT /usuarios/:id/status inativa",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_adm}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/usuarios/{{id_novo}}/status",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"ativo\": false}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+         "pm.test(\"sucesso\", () => pm.expect(pm.response.json().sucesso).to.eql(true));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT35b login do usuário inativado é recusado",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/login",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"email\": \"{{email_novo}}\", \"senha\": \"Senha#12345\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT37a PUT /permissoes/produtor com Produtor",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/permissoes/produtor",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"recursos\": {}}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT37b PUT /permissoes/produtor com Analista",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_analista}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/permissoes/produtor",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"recursos\": {}}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT37c PUT /permissoes/inexistente com ADM",
+     "request": {
+      "method": "PUT",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_adm}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_node}}/permissoes/perfil-que-nao-existe",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"recursos\": {}}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 404\", () => pm.response.to.have.status(404));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT34x DELETE /usuarios/:id (limpeza)",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_adm}}"
+       }
+      ],
+      "url": "{{base_url_node}}/usuarios/{{id_novo}}"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"removido, inexistente ou bloqueado por vínculo (409)\", () => pm.expect([200,204,404,409]).to.include(pm.response.code));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "05_Modelos_Colheita",
+   "item": [
+    {
+     "name": "CT39 GET /analista/modelos (Analista)",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_analista}}"
+       }
+      ],
+      "url": "{{base_url_api}}/analista/modelos"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 200\", () => pm.response.to.have.status(200));",
+         "pm.test(\"corpo JSON não vazio\", () => pm.expect(Object.keys(pm.response.json()).length).to.be.above(0));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT40a GET /analista/colheita data válida",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_analista}}"
+       }
+      ],
+      "url": "{{base_url_api}}/analista/colheita?poda=2026-06-01"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"2xx\", () => pm.expect(pm.response.code).to.be.within(200,299));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT40b GET /analista/colheita data inválida",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_analista}}"
+       }
+      ],
+      "url": "{{base_url_api}}/analista/colheita?poda=99-99-9999"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"4xx claro\", () => pm.expect(pm.response.code).to.be.within(400,422));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "06_Produtor",
+   "item": [
+    {
+     "name": "CT41a POST /produtor/lavouras",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_api}}/produtor/lavouras",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"nome\":\"Lavoura QA {{$timestamp}}\",\"talhao\":\"QA-01\",\"tipo\":\"mesa\",\"area_ha\":2.5,\"t_ha\":30,\"ciclo_inicio\":\"2026-06-01\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+         "const j = pm.response.json(); pm.test(\"devolve identificador\", () => pm.expect(j.id || (j.lavoura && j.lavoura.id)).to.exist); pm.environment.set(\"id_lavoura\", j.id || (j.lavoura && j.lavoura.id));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT41b GET /produtor/lavouras",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       }
+      ],
+      "url": "{{base_url_api}}/produtor/lavouras"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT42 DELETE /produtor/lavouras/:id",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       }
+      ],
+      "url": "{{base_url_api}}/produtor/lavouras/{{id_lavoura}}"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT43a GET /produtor/exportacao",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       }
+      ],
+      "url": "{{base_url_api}}/produtor/exportacao"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT44a POST /produtor/financeiro/movimentacoes",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_api}}/produtor/financeiro/movimentacoes",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"descricao\":\"Teste QA\",\"categoria\":\"Insumos\",\"valor\":100.0,\"tipo\":\"despesa\",\"data\":\"2026-11-26\",\"status\":\"pendente\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 201\", () => pm.response.to.have.status(201));",
+         "const j = pm.response.json(); pm.environment.set(\"id_mov\", j.id || (j.movimentacao && j.movimentacao.id));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT44c POST movimentação com valor negativo é rejeitada",
+     "request": {
+      "method": "POST",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_api}}/produtor/financeiro/movimentacoes",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"descricao\":\"x\",\"categoria\":\"Insumos\",\"valor\":-5,\"tipo\":\"despesa\",\"data\":\"2026-11-26\",\"status\":\"pendente\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 422\", () => pm.response.to.have.status(422));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT44d PATCH status da movimentação",
+     "request": {
+      "method": "PATCH",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       },
+       {
+        "key": "Content-Type",
+        "value": "application/json"
+       }
+      ],
+      "url": "{{base_url_api}}/produtor/financeiro/movimentacoes/{{id_mov}}/status",
+      "body": {
+       "mode": "raw",
+       "raw": "{\"status\": \"pago\"}"
+      }
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT44e DELETE movimentação",
+     "request": {
+      "method": "DELETE",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       }
+      ],
+      "url": "{{base_url_api}}/produtor/financeiro/movimentacoes/{{id_mov}}"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 204\", () => pm.response.to.have.status(204));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT44b GET /produtor/financeiro",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       }
+      ],
+      "url": "{{base_url_api}}/produtor/financeiro"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "name": "07_Seguranca",
+   "item": [
+    {
+     "name": "CT45a GET /produtor/lavouras sem token",
+     "request": {
+      "method": "GET",
+      "header": [],
+      "url": "{{base_url_api}}/produtor/lavouras"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 401\", () => pm.response.to.have.status(401));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT45b GET /produtor/lavouras com Analista",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_analista}}"
+       }
+      ],
+      "url": "{{base_url_api}}/produtor/lavouras"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT45c GET /adm/dados com Produtor",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       }
+      ],
+      "url": "{{base_url_api}}/adm/dados"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT45d GET /analista/inicial com Produtor",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       }
+      ],
+      "url": "{{base_url_api}}/analista/inicial"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 403\", () => pm.response.to.have.status(403));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT45e GET /adm/dados com ADM",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_adm}}"
+       }
+      ],
+      "url": "{{base_url_api}}/adm/dados"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"Status 200\", () => pm.response.to.have.status(200));"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "name": "CT47 CORS: origem estranha não deve ser autorizada",
+     "request": {
+      "method": "GET",
+      "header": [
+       {
+        "key": "Authorization",
+        "value": "Bearer {{token_produtor}}"
+       },
+       {
+        "key": "Origin",
+        "value": "http://site-malicioso.example"
+       }
+      ],
+      "url": "{{base_url_node}}/permissoes/minhas"
+     },
+     "event": [
+      {
+       "listen": "test",
+       "script": {
+        "type": "text/javascript",
+        "exec": [
+         "pm.test(\"sem Access-Control-Allow-Origin para origem estranha\", () => { const h = pm.response.headers.get(\"Access-Control-Allow-Origin\"); pm.expect(h === null || h === undefined || h === \"http://site-malicioso.example\" === false).to.eql(true); pm.expect(h).to.not.eql(\"*\"); });"
+        ]
+       }
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

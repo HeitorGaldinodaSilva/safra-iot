@@ -1,4 +1,6 @@
 """Conexão com o MySQL (mesmas variáveis DB_* do Backend Node)."""
+import os
+import ssl
 from functools import lru_cache
 
 from sqlalchemy import create_engine
@@ -18,7 +20,11 @@ def get_engine() -> Engine:
         raise BancoNaoConfigurado("DB_HOST, DB_USER e DB_NAME precisam estar no .env")
     url = URL.create("mysql+pymysql", username=cfg.db_user, password=cfg.db_password, host=cfg.db_host,
                      port=cfg.db_port, database=cfg.db_name, query={"charset": "utf8mb4"})
-    return create_engine(url, pool_pre_ping=True, pool_recycle=280, connect_args={"connect_timeout": 10})
+    args: dict = {"connect_timeout": 10}
+    if (os.getenv("DB_SSL") or "").strip().lower() == "true":      # banco gerenciado exige TLS
+        ca = (os.getenv("DB_SSL_CA") or "").replace("\\n", "\n").strip()
+        args["ssl"] = ssl.create_default_context(cadata=ca) if ca else ssl.create_default_context()
+    return create_engine(url, pool_pre_ping=True, pool_recycle=280, connect_args=args)
 
 
 def get_engine_dep():

@@ -48,7 +48,7 @@ th,td{padding:7px 10px;border-bottom:1px solid #edf1ea;text-align:left}th{backgr
 <div class="card"><h2>Histórico <span class="sub" id="cont"></span></h2><div class="tab"><table><thead><tr><th>Data/Hora</th><th>Dispositivo</th><th>Temperatura</th><th>Umidade</th></tr></thead><tbody id="tb"></tbody></table></div></div>
 </main>
 <script>
-const API = location.port === "8000" ? "" : "http://" + (location.hostname || "127.0.0.1") + ":8000";
+const API = (location.port === "8000" || location.pathname.startsWith("/monitor")) ? "" : "http://" + (location.hostname || "127.0.0.1") + ":8000";
 const $ = id => document.getElementById(id), LS = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } };
 let lim = LS("limites") || { tmax: 30, umin: 40, umax: 80 }, dados = null;
 ["tmax", "umin", "umax"].forEach(k => $(k).value = lim[k]);
@@ -134,4 +134,5 @@ let ev; window.addEventListener("beforeinstallprompt", e => { e.preventDefault()
 $("inst").onclick = async () => { if (ev) { ev.prompt(); ev = null; $("inst").style.display = "none"; } };
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 carregar(); setInterval(carregar, 15000); window.addEventListener("resize", () => dados && desenhar(!navigator.onLine));
+setInterval(async () => { if (document.hidden || !dados) return; try { dados.u = await get("/api/leituras/ultima"); desenhar(false); } catch (e) {} }, 2000);
 </script></body></html>

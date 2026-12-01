@@ -49,7 +49,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const botaoMostrarSenha = document.querySelector("#mostrarSenha");
     const linkEsqueciSenha = document.querySelector("#esqueciSenha");
 
-    const API_LOGIN = "http://localhost:3001/login";
+    const API_LOGIN = (window.SAFRA_API_NODE || "http://localhost:3001").replace(/\/$/, "") + "/login";
 
     const PAGINAS = {
         produtor: "/Frontend/Produtor/produtor.html",

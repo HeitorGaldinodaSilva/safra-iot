@@ -38,8 +38,9 @@
   <p><a href="javascript:history.back()">Voltar</a></p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="../config.js"></script>
 <script>
-const API = "http://localhost:3001";
+const API = (window.SAFRA_API_NODE || "http://localhost:3001").replace(/\/$/, "");
 const token = sessionStorage.getItem("safra_token") || "";
 const $ = id => document.getElementById(id);
 const msg = t => { $("msg").textContent = t || ""; };
