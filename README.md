@@ -3,7 +3,7 @@
 Plataforma Full Stack que coleta temperatura e umidade reais com um **ESP32 + DHT11**, envia os dados por Wi-Fi para uma **API REST**, guarda tudo em um **banco MySQL** e mostra em um **dashboard web instalável (PWA)** com gráficos, histórico, filtros e **alertas configuráveis**.
 
 > Ambiente monitorado: lavoura de uva/Petrolina-PE.
-> Equipe: Heitor Galdino da Silva, Lucas Felipe Vaz de Lima Leite, Mayara Vithoria Cavalcanti e Maria Julia Lacet Cordeiro · Disciplina/Professor: Unidade de Extensão Mobile / Ícaro Santos Ferreira
+> Equipe: Heitor Galdino da Silva, Lucas Felipe Vaz de Lima Leite, Mayara Vithoria Cavalcanti e Maria Julia Lacet Cordeiro · Disciplina/Professor: Unidade de Extensão Mobile - Ícaro Santos Ferreira | Cloud Computing : Roni
 
 ```
 ESP32 + DHT11 ──Wi-Fi──► API FastAPI ──► MySQL
@@ -204,53 +204,66 @@ Também há a collection `Postman/Safra_API_Leituras.postman_collection.json` (d
 
 ## ☁️ Nuvem (Projeto Integrador – Computação em Nuvem)
 
-**URL do sistema:** `https://safra-web.onrender.com` *(preencher com a URL real)* · API de leituras: `https://safra-fastapi.onrender.com/docs`
+**URL do sistema:** `https://safra-node-26bzom7n2krm2.azurewebsites.net/Frontend/Login/login.html`
+**API (FastAPI):** `https://safra-api-26bzom7n2krm2.azurewebsites.net/api/status`
 
 ### Arquitetura
 
 ```
-ESP32 + DHT11 ──HTTPS POST /api/leituras (X-API-Key)──► safra-fastapi (Render, PaaS) ──TLS──► MySQL gerenciado (Aiven, DBaaS)
-Navegador ──HTTPS──► safra-web (Render Static Site)                 ▲                              ▲
-        └─────HTTPS (token de login)──► safra-node-api (Render, PaaS) ───────TLS────────────────────┘
-GitHub (main) ──GitHub Actions: testes ──► Deploy Hook ──► Render (3 serviços)
+Navegador ──HTTPS──► Azure App Service (Node: frontend + login)
+Navegador ──HTTPS + Bearer token──► Azure App Service (FastAPI: leituras, modelos)
+FastAPI ──valida sessão (GET /configuracoes)──► Node
+Node e FastAPI ──SQL──► Banco gerenciado no Railway [CONFIRMAR: MySQL]
+ESP32 ──► ThingSpeak ──► FastAPI
+Telemetria e logs: Application Insights
+GitHub (main) ──GitHub Actions (login OIDC)──► deploy nos dois App Services
 ```
 
 | Componente | Serviço | Modelo | Por quê |
 |---|---|---|---|
-| Frontend (HTML/JS/PWA) | Render Static Site | PaaS | Sem servidor para administrar; HTTPS e CDN inclusos |
-| API Node (login, usuários, 2FA) | Render Web Service | PaaS | Só enviamos o código; o provedor cuida de SO, TLS e escala |
-| API FastAPI (leituras, alertas, modelos) | Render Web Service | PaaS | Idem |
-| Banco MySQL | Aiven for MySQL (plano gratuito) | PaaS/DBaaS (gerenciado) | O projeto usa MySQL; backups e TLS gerenciados |
-| Código/CI | GitHub + GitHub Actions | SaaS | Versionamento e pipeline |
+| Frontend + API de login (Node) | Azure App Service (Linux, B1) | PaaS | O Azure cuida de SO, TLS e runtime; só enviamos o código |
+| API de leituras e modelos (FastAPI, Python 3.12) | Azure App Service (Linux, B1) | PaaS | Idem |
+| Banco de dados | Railway [CONFIRMAR: MySQL] | PaaS (gerenciado) | Não administramos servidor de banco |
+| Armazenamento de objetos | Não utilizado | n/a | O sistema não recebe upload de arquivos |
+| Monitoramento | Application Insights | PaaS | Telemetria gerenciada |
+| CI/CD | GitHub Actions | SaaS | Pipeline sem infraestrutura própria |
 
-**Implantação:** nuvem **pública** (multicloud simples: Render + Aiven + GitHub). Custo baixo, sem hardware próprio e sem exigência de isolamento privado.
+**Implantação:** nuvem pública, multicloud (Azure para a aplicação, Railway para o banco).
 
 ### Pipeline (CI/CD)
 
-`.github/workflows/ci-cd.yml` roda em todo *push* e *pull request*: instala dependências → build → testes (`pytest` na FastAPI, verificação de sintaxe no Node, geração do site). Em *push* na **main**, e só se tudo passou, o job `deploy` chama os *Deploy Hooks* do Render e faz um teste de fumaça (`/saude`, `/api/status`). `healthcheck.yml` consulta a produção a cada 10 min e fica vermelho (e-mail) se a API ou o banco cair. Execuções: aba **Actions** do repositório.
+`.github/workflows/ci-cd.yml` roda em todo push e pull request: instala dependências, faz o build e roda os testes (pytest na FastAPI, `npm test` no Node, geração do site). Em push na `main`, e só se tudo passou, o job `deploy` faz login no Azure por OIDC (sem senha guardada), publica os dois App Services e executa um teste de fumaça (`/saude` e `/api/status`, exigindo `"banco":"ok"`). Execuções: aba **Actions** do repositório.
+
+### Infraestrutura como código
+
+`infra/main.bicep` e `infra/main.bicepparam` descrevem os recursos do Azure.
 
 ### Refazer o deploy do zero
 
-1. **Banco:** crie um MySQL gratuito na Aiven. Anote host, porta, usuário, senha e nome do banco.
-2. **Esquema:** do banco local gere `mysqldump -u USUARIO -p --no-data NOME_DO_BANCO > Backend/sql/schema-completo.sql` (contém `usuario`, `log_sistema`, etc.). Depois, com as variáveis `DB_*` e `DB_SSL=true` no ambiente: `cd Backend && npm ci && npm run db:init`. Crie o primeiro usuário administrador pelo SQL.
-3. **Render:** *New → Blueprint* → este repositório (`render.yaml`). Preencha os valores pedidos (`DB_*`, `TOTP_CHAVE`, `CODIGO_MISSAO`, ThingSpeak). Depois de criados, ajuste: `NODE_API_URL` e `FASTAPI_URL` (URLs reais dos serviços), `CORS_ORIGINS` (URL do site). `ESP32_API_KEY` é gerada pelo Render.
-4. **GitHub:** em *Settings → Secrets and variables → Actions*: secrets `RENDER_DEPLOY_HOOK_NODE`, `RENDER_DEPLOY_HOOK_FASTAPI`, `RENDER_DEPLOY_HOOK_WEB` (Render → serviço → Settings → Deploy Hook) e variables `NODE_API_URL`, `FASTAPI_URL`, `WEB_URL`. Crie o *environment* `production`.
-5. **ESP32:** em `arduino_secrets.h`, `SECRET_API_URL = "https://safra-fastapi.onrender.com/api/leituras"` e `SECRET_API_KEY` = valor de `ESP32_API_KEY` (painel do Render).
-6. Faça *push* na `main`: o pipeline publica tudo.
+1. **Banco:** criar o banco no Railway e anotar host, porta, usuário, senha e nome. Inicializar o esquema com `cd Backend && npm ci && npm run db:init`.
+2. **Azure:** implantar a infraestrutura com `az deployment group create` usando `infra/main.bicep` e `infra/main.bicepparam` [CONFIRMAR comando e parâmetros].
+3. **Variáveis dos App Services:** configurar as listadas abaixo.
+4. **GitHub:** criar o environment `production`; secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` (credencial federada OIDC); variables `NODE_API_URL`, `FASTAPI_URL`, `WEB_URL`, `AZURE_APP_NODE`, `AZURE_APP_FASTAPI`.
+5. **Deploy:** push na `main`; o pipeline publica tudo.
+6. **ESP32:** em `arduino_secrets.h`, apontar `SECRET_API_URL` para `https://safra-api-26bzom7n2krm2.azurewebsites.net/api/leituras` e `SECRET_API_KEY` para o valor de `ESP32_API_KEY`.
 
 ### Variáveis de ambiente (sem valores)
 
-Veja `Backend/.env.example`. Em produção ficam **no painel do Render** (segredos) e **nos Secrets do GitHub** (hooks); nada disso vai para o código. Específicas da nuvem: `DB_SSL`, `DB_SSL_CA`, `CORS_ORIGINS`, `NODE_API_URL`, `LEITURAS_OFFLINE_SEG`, `LEITURAS_GET_PUBLICO=false`.
+Modelo em `Backend/.env.example`. Específicas da nuvem:
+`APP_ENV`, `NODE_API_URL` (obrigatória no FastAPI, é como ele valida a sessão), `CORS_ORIGINS`, `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `DB_SSL`, `ESP32_API_KEY`, `THINGSPEAK_CHANNEL_ID`, `THINGSPEAK_READ_KEY`, `OPEN_METEO_LAT`, `OPEN_METEO_LON`, `TOTP_CHAVE`, `LEITURAS_GET_PUBLICO=false`.
+Em produção ficam nas configurações do aplicativo no Azure e nos Secrets do GitHub; nada disso vai para o código.
 
-### Logs, saúde e ESP32 online/offline
+### Logs e verificação de saúde
 
-- **Logs:** Render → cada serviço → *Logs* (tempo real).
-- **Saúde:** `GET /saude` (Node e FastAPI, usado pelo Render) e `GET /api/status` (inclui banco e `ultima_leitura`).
-- **ESP32 online/offline:** o ESP32 envia a cada 5 s; a API marca **offline** se passar `LEITURAS_OFFLINE_SEG` (30 s na nuvem) sem leitura. O site consulta `/api/leituras/ultima` a cada 2 s.
+- **Logs:** Portal Azure → App Service → Monitoramento → Fluxo de logs; também no Application Insights.
+- **Saúde:** `GET /saude` (Node e FastAPI) e `GET /api/status` (inclui banco e última leitura).
 
-### Segurança, backup e escalabilidade (resumo)
+### Segurança, backup e escalabilidade
 
-- Menor privilégio: usuário do banco só com permissões no schema do projeto; ESP32 só tem a chave de escrita `X-API-Key`; consultas exigem login (`LEITURAS_GET_PUBLICO=false`); `permissions: contents: read` no pipeline.
-- Backups: backups automáticos do plano gerenciado do banco (conferir retenção do plano) + `mysqldump` manual antes de mudanças grandes.
-- Escala: vertical (planos maiores do Render) e horizontal (mais instâncias). **Limite atual:** as sessões de login ficam na memória do Node, então só 1 instância; para escalar, mover as sessões para o banco/Redis. No plano gratuito os serviços "dormem" após ~15 min sem uso (o `healthcheck.yml` e o ESP32 reduzem isso).
-- Custos: usar a calculadora do Render/Aiven para (a) uso atual e (b) 10× usuários e anexar as capturas ao relatório.
+- **Menor privilégio:** usuário do banco com permissão só no schema do projeto [CONFIRMAR]; o ESP32 só tem a chave de escrita `X-API-Key`; consultas exigem login; pipeline com `permissions: contents: read` e OIDC.
+- **Backups:** [CONFIRMAR: o que o plano do Railway oferece] + `mysqldump` manual antes de mudanças grandes.
+- **Escalabilidade:** vertical (planos maiores do App Service) e horizontal (mais instâncias). Limite atual: as sessões de login ficam na memória do Node, então só 1 instância; para escalar, mover as sessões para o banco ou Redis.
+
+### Custos
+
+[CONFIRMAR: estimativa do cenário atual e de 10x usuários, com capturas da calculadora do Azure e preço do Railway.]
