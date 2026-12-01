@@ -2,6 +2,8 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const crypto = require('crypto');
+const path = require('path');
+const fs = require('fs');
 const pool = require('./db');
 const { criarDoisFatores } = require('./controles/dois-fatores');
 const { criarDispositivos } = require('./controles/dispositivos');
@@ -11,6 +13,9 @@ const app = express();
 const _origens = (process.env.CORS_ORIGINS || '').split(',').map(o => o.trim()).filter(Boolean);
 app.set('trust proxy', 1);   // atrás do proxy HTTPS do provedor (IP real do cliente)
 app.use(cors(_origens.length ? { origin: _origens } : undefined));
+// Frontend estático (pasta site/, montada no deploy). Em dev a pasta não existe e nada muda.
+const siteDir = path.join(__dirname, 'site');
+if (fs.existsSync(siteDir)) app.use(express.static(siteDir));
 // limite maior: a foto de perfil chega como texto (base64)
 app.use(express.json({ limit: '2mb' }));
 

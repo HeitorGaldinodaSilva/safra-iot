@@ -127,6 +127,11 @@ def _fabrica(handler):
     return lambda verify: httpx.Client(transport=httpx.MockTransport(handler))
 
 
+def _reais(corpos):
+    """Descarta a sonda do último mês publicado (ela não tem filtros); sobram só as consultas do produto."""
+    return [c for c in corpos if c["filters"]]
+
+
 def test_baixar_comex_corpo_da_requisicao(tmp_path):
     corpos = []
 
@@ -137,7 +142,9 @@ def test_baixar_comex_corpo_da_requisicao(tmp_path):
 
     mercado.baixar_comex(get_settings(), "uva", anos=7, fabrica=_fabrica(handler), cache_dir=tmp_path,
                          hoje=date(2026, 11, 15), espera_s=0)
-    c = corpos[0]
+    sonda = corpos[0]                                                  # 1ª chamada: sonda do último mês publicado
+    assert sonda["filters"] == [] and sonda["period"] == {"from": "2026-10", "to": "2026-10"}
+    c = _reais(corpos)[0]                                              # 1ª consulta do produto
     assert c["flow"] == "export" and c["monthDetail"] is True and c["details"] == []
     assert c["period"] == {"from": "2019-11", "to": "2026-10"}
     assert {"filter": "subHeading", "values": ["080610"]} in c["filters"]
@@ -151,26 +158,31 @@ def test_baixar_comex_recua_o_mes_final_e_tenta_ncm_como_numero():
     def handler(req):
         c = json.loads(req.content)
         corpos.append(c)
+        if not c["filters"]:                                           # sonda: mês ainda não publicado vem com lista vazia
+            return _resp(200, []) if c["period"]["to"] == "2026-10" else _resp()
         ncm = next(f for f in c["filters"] if f["filter"] == "ncm")["values"][0]
-        if c["period"]["to"] == "2026-10" or isinstance(ncm, str):
-            return _resp(400)                         # mês ainda não publicado / NCM só aceito como número
+        if isinstance(ncm, str):
+            return _resp(400)                                          # NCM só aceito como número
         return _resp()
 
     df = mercado.baixar_comex(get_settings(), "manga", fabrica=_fabrica(handler), cache_dir=None,
                               hoje=date(2026, 11, 15), espera_s=0)
+    assert [c["period"]["to"] for c in corpos if not c["filters"]] == ["2026-10", "2026-09"]   # sonda recuou 1 mês
     ultimo = corpos[-1]
-    assert ultimo["period"]["to"] == "2026-09"                       # 2026-10 ainda não publicado: recuou 1 mês
+    assert ultimo["period"]["to"] == "2026-09"                       # a consulta do produto usa o mês publicado
     assert str(df.index[-1]) == "2026-09"                            # a série vai até o mês consultado
     assert next(f for f in ultimo["filters"] if f["filter"] == "ncm")["values"] == [8045020]
 
 
-def test_baixar_comex_alterna_filtro_do_produto_e_detalhe_por_estado():
+def test_baixar_comex_alterna_filtro_do_produto_e_soma_os_estados():
     corpos = []
 
     def handler(req):
         c = json.loads(req.content)
         corpos.append(c)
-        if c["filters"][0]["filter"] == "subHeading" or c["details"] == []:      # só aceita NCM com detalhe por estado
+        if not c["filters"]:                                           # sonda
+            return _resp()
+        if c["filters"][0]["filter"] == "subHeading":                  # só aceita NCM
             return _resp(400)
         return _resp(200, [{"year": "2025", "monthNumber": "01", "state": "Pernambuco", "metricFOB": "100", "metricKG": "50"},
                            {"year": "2025", "monthNumber": "01", "state": "Bahia", "metricFOB": "300", "metricKG": "100"}])
@@ -178,7 +190,8 @@ def test_baixar_comex_alterna_filtro_do_produto_e_detalhe_por_estado():
     df = mercado.baixar_comex(get_settings(), "uva", fabrica=_fabrica(handler), cache_dir=None,
                               hoje=date(2026, 11, 15), espera_s=0)
     ultimo = corpos[-1]
-    assert ultimo["filters"][0] == {"filter": "ncm", "values": ["08061000"]} and ultimo["details"] == ["state"]
+    assert ultimo["filters"][0] == {"filter": "ncm", "values": ["08061000"]} and ultimo["details"] == []
+    assert {"filter": "state", "values": [26, 29]} in ultimo["filters"]
     assert df.loc["2025-01", "preco_usd_kg"] == pytest.approx(400 / 150)           # os estados são somados
 
 
@@ -191,7 +204,7 @@ def test_baixar_comex_429_ssl_e_recusa_total(monkeypatch):
         return _resp(429) if chamadas["n"] == 1 else _resp()
 
     mercado.baixar_comex(get_settings(), "uva", fabrica=_fabrica(handler), cache_dir=None, hoje=date(2026, 11, 15), espera_s=0)
-    assert chamadas["n"] == 2                                         # 429 → espera → ok
+    assert chamadas["n"] == 3                                         # sonda: 429 → espera → ok; depois a consulta do produto
 
     estados = []
 
@@ -209,7 +222,15 @@ def test_baixar_comex_429_ssl_e_recusa_total(monkeypatch):
     assert estados[:2] == [True, False] and mercado._VERIFY["ssl"] is False
     mercado._VERIFY["ssl"] = True
 
+    # a sonda passa, mas a API recusa todas as consultas do produto (e o fallback por subposição)
+    recusa = lambda r: _resp(400) if json.loads(r.content)["filters"] else _resp()
     with pytest.raises(DadosErro, match="recusou a consulta"):
+        mercado.baixar_comex(get_settings(), "uva", fabrica=_fabrica(recusa), cache_dir=None,
+                             hoje=date(2026, 11, 15), espera_s=0)
+
+
+def test_baixar_comex_sem_nenhum_mes_publicado():
+    with pytest.raises(DadosErro, match="sem dados publicados"):
         mercado.baixar_comex(get_settings(), "uva", fabrica=_fabrica(lambda r: _resp(400)), cache_dir=None,
                              hoje=date(2026, 11, 15), espera_s=0)
 
@@ -218,7 +239,8 @@ def test_baixar_comex_cache_mensal(tmp_path):
     n = {"v": 0}
 
     def handler(req):
-        n["v"] += 1
+        if json.loads(req.content)["filters"]:                         # conta só as consultas do produto, não a sonda
+            n["v"] += 1
         return _resp()
 
     f = _fabrica(handler)
