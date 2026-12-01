@@ -1,7 +1,7 @@
 name: CI/CD
 
 # CI: a cada push e pull request (instala dependências, build e testes).
-# CD: só em push na branch main, depois que TODOS os testes passaram, dispara o deploy no Render.
+# CD: só em push na branch main, depois que TODOS os testes passaram, publica no Azure App Service.
 on:
   push:
   pull_request:
@@ -44,32 +44,67 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Gerar site/ com URLs de exemplo
-        env: { NODE_API_URL: "https://exemplo-node.onrender.com", FASTAPI_URL: "https://exemplo-api.onrender.com" }
+        env: { NODE_API_URL: "https://exemplo-node.azurewebsites.net", FASTAPI_URL: "https://exemplo-api.azurewebsites.net" }
         run: bash scripts/gerar-config-frontend.sh
       - name: Conferir arquivos e que não sobrou localhost
         run: |
           test -f site/index.html && test -f site/Frontend/Login/login.html
-          grep -q "exemplo-node.onrender.com" site/Frontend/config.js
+          grep -q "exemplo-node.azurewebsites.net" site/Frontend/config.js
           ! grep -n "localhost" site/Frontend/config.js
 
   deploy:
-    name: Deploy (Render)
+    name: Deploy (Azure)
     needs: [api-fastapi, api-node, site]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     environment: production
+    permissions:
+      id-token: write      # login OIDC no Azure, sem senha guardada
+      contents: read
     steps:
-      - name: Disparar deploy dos 3 serviços
+      - uses: actions/checkout@v4
+
+      - uses: azure/login@v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+
+      - name: Dependências de produção (Node)
+        working-directory: Backend
+        run: npm ci --omit=dev
+
+      - name: Gerar site/ com as URLs reais
         env:
-          HOOK_NODE: ${{ secrets.RENDER_DEPLOY_HOOK_NODE }}
-          HOOK_API: ${{ secrets.RENDER_DEPLOY_HOOK_FASTAPI }}
-          HOOK_WEB: ${{ secrets.RENDER_DEPLOY_HOOK_WEB }}
+          NODE_API_URL: ${{ vars.NODE_API_URL }}
+          FASTAPI_URL: ${{ vars.FASTAPI_URL }}
+        run: bash scripts/gerar-config-frontend.sh
+
+      - name: Montar pacotes (Node e FastAPI separados)
         run: |
-          for h in "$HOOK_NODE" "$HOOK_API" "$HOOK_WEB"; do
-            test -n "$h" || { echo "::error::Secret de deploy hook ausente"; exit 1; }
-            curl -fsS -X POST "$h" > /dev/null
-          done
-          echo "Deploys disparados."
+          mkdir -p pkg-node pkg-api
+          rsync -a --exclude='/app' --exclude='/tests' --exclude='__pycache__' --exclude='*.py' \
+            --exclude='requirements*.txt' --exclude='.venv' --exclude='.cache' Backend/ pkg-node/
+          cp -r site pkg-node/site
+          rsync -a --exclude='node_modules' --exclude='package*.json' --exclude='/index.js' --exclude='/db.js' \
+            --exclude='/controles' --exclude='/tests' --exclude='/scripts' --exclude='__pycache__' \
+            --exclude='.venv' --exclude='.cache' --exclude='*.bat' Backend/ pkg-api/
+
+      - name: Deploy API Node + frontend (App Service)
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_APP_NODE }}
+          package: pkg-node
+
+      - name: Deploy API FastAPI (App Service)
+        uses: azure/webapps-deploy@v3
+        with:
+          app-name: ${{ vars.AZURE_APP_FASTAPI }}
+          package: pkg-api
+
       - name: Teste de fumaça (espera o serviço subir)
         env:
           FASTAPI_URL: ${{ vars.FASTAPI_URL }}
@@ -85,6 +120,6 @@ jobs:
             echo "::error::$1 não respondeu 200"; return 1
           }
           check "$NODE_API_URL/saude" 24
-          check "$FASTAPI_URL/saude" 24
+          check "$FASTAPI_URL/saude" 40
           check "$WEB_URL/Frontend/Login/login.html" 24
           curl -fsS "$FASTAPI_URL/api/status" | tee /dev/stderr | grep -q '"banco":"ok"'
